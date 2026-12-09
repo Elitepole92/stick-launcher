@@ -1,0 +1,5 @@
+# Apps fuer den Stick-Launcher
+# Format: id|Name|Basis-Adresse (dort liegen firmware.bin und version.txt)
+# version.txt: Zeile 1 = Build-Nummer (muss mit jeder Version steigen), Zeile 2 = Versionsname
+tvremote|TV-Remote|https://github.com/Elitepole92/tv-makro-remote/releases/latest/download/
+delfino|Delfino|https://github.com/Elitepole92/Games/releases/download/delfino-firmware/

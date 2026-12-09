@@ -1,0 +1,93 @@
+# Baut den Stick-Launcher fuer den M5StickS3 und stellt ihn als Release bereit.
+# Der Launcher holt sich Updates von hier (firmware.bin + version.txt).
+# launcher-komplett.bin = Komplettimage zum ersten Flashen an Adresse 0x0.
+name: Launcher bauen
+
+on:
+  push:
+    branches: [main]
+    paths: ['launcher/**', '.github/workflows/build.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: launcher
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-m5stack-${{ runner.os }}-v1
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Boardpaket und Bibliothek installieren
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://static-cdn.m5stack.com/resource/arduino/package_m5stack_index.json
+          arduino-cli core update-index
+          arduino-cli core install m5stack:esp32
+          arduino-cli lib update-index
+          arduino-cli lib install M5Unified
+          FQBN=$(arduino-cli board listall --format json | jq -r '[.boards[] | select(.name | test("sticks3"; "i"))][0].fqbn')
+          echo "Gefundenes Board: $FQBN"
+          if [ -z "$FQBN" ] || [ "$FQBN" = "null" ]; then
+            arduino-cli board listall | grep -i stick || true
+            exit 1
+          fi
+          echo "FQBN=$FQBN" >> "$GITHUB_ENV"
+          arduino-cli board details -b "$FQBN" | grep -i -E 'flash|partition' || true
+
+      - name: Kompilieren
+        run: |
+          S=launcher
+          V=$(tr -d ' \r\n' < $S/VERSION)
+          IFS=. read -r MA MI PA <<< "$V"
+          BUILD=$((MA * 10000 + MI * 100 + PA))   # 1.2.3 -> 10203: steigt mit jeder Version
+          echo "FWNAME=$V" >> "$GITHUB_ENV"; echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          printf '#define FW_BUILD %s\n#define FW_NAME "%s"\n' "$BUILD" "$V" > $S/version.h
+          arduino-cli compile --fqbn "$FQBN" --output-dir build $S
+          ls -la build
+
+      - name: Pruefen (Speicheraufteilung + Groesse)
+        run: |
+          GEN=$(find ~/.arduino15 -name gen_esp32part.py | head -n1)
+          echo "Partitionstabelle im Build:"
+          python3 "$GEN" build/launcher.ino.partitions.bin | tee parts.txt
+          grep -q '^factory,app,factory,0x10000,1536K' parts.txt || { echo "FEHLER: partitions.csv wurde nicht uebernommen"; exit 1; }
+          grep -q '^app1,app,ota_1,0x3d0000,2304K' parts.txt || { echo "FEHLER: App-Plaetze fehlen"; exit 1; }
+          SIZE=$(stat -c %s build/launcher.ino.bin)
+          echo "Launcher: $SIZE Byte (max. 1572864)"
+          [ "$SIZE" -le 1572864 ] || { echo "FEHLER: Launcher zu gross fuer den factory-Bereich"; exit 1; }
+          # Flashgroesse im Bootloader-Kopf (Byte 3, obere 4 Bit: 2 = 4MB, 3 = 8MB, 4 = 16MB)
+          FS=$(python3 -c "print(open('build/launcher.ino.bootloader.bin','rb').read()[3] >> 4)")
+          echo "Flashgroesse-Code im Bootloader: $FS"
+          [ "$FS" -ge 3 ] || { echo "FEHLER: Board ist auf weniger als 8 MB Flash eingestellt"; exit 1; }
+
+      - name: Release veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/launcher.ino.bin firmware.bin
+          if [ -f build/launcher.ino.merged.bin ]; then
+            cp build/launcher.ino.merged.bin launcher-komplett.bin
+          else
+            APP0=$(find ~/.arduino15 -name boot_app0.bin | head -n1)
+            pip install -q esptool
+            python3 -m esptool --chip esp32s3 merge_bin -o launcher-komplett.bin --flash_mode dio --flash_size 8MB \
+              0x0 build/launcher.ino.bootloader.bin 0x8000 build/launcher.ino.partitions.bin 0xe000 "$APP0" 0x10000 firmware.bin
+          fi
+          printf '%s\n%s\n' "$BUILD" "$FWNAME" > version.txt
+          if gh release view "v$FWNAME" >/dev/null 2>&1; then gh release delete "v$FWNAME" --cleanup-tag -y; fi
+          gh release create "v$FWNAME" firmware.bin version.txt launcher-komplett.bin \
+            --title "Stick-Launcher $FWNAME" --notes "Build $BUILD aus ${{ github.sha }}" --latest

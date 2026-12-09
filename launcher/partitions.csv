@@ -1,0 +1,9 @@
+# Speicheraufteilung fuer Launcher + 2 Apps (M5StickS3, 8 MB Flash)
+# Name,   Type, SubType,  Offset,   Size
+nvs,      data, nvs,      0x9000,   0x5000
+otadata,  data, ota,      0xe000,   0x2000
+factory,  app,  factory,  0x10000,  0x180000
+app0,     app,  ota_0,    0x190000, 0x240000
+app1,     app,  ota_1,    0x3D0000, 0x240000
+spiffs,   data, spiffs,   0x610000, 0x1E0000
+coredump, data, coredump, 0x7F0000, 0x10000
