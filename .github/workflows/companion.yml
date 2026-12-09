@@ -1,0 +1,69 @@
+# Baut die App "Companion-Taste" und legt sie ins feste Release "companion-firmware".
+# Der Stick-Launcher laedt sie von dort (siehe apps.txt).
+name: Companion-Taste bauen
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps/companion/**', '.github/workflows/companion.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: companion
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/Arduino/libraries
+          key: arduino-m5stack-${{ runner.os }}-v1
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Boardpaket und Bibliothek installieren
+        run: |
+          arduino-cli config init --overwrite
+          arduino-cli config add board_manager.additional_urls https://static-cdn.m5stack.com/resource/arduino/package_m5stack_index.json
+          arduino-cli core update-index
+          arduino-cli core install m5stack:esp32
+          arduino-cli lib update-index
+          arduino-cli lib install M5Unified
+          FQBN=$(arduino-cli board listall --format json | jq -r '[.boards[] | select(.name | test("sticks3"; "i"))][0].fqbn')
+          [ -n "$FQBN" ] && [ "$FQBN" != "null" ] || exit 1
+          echo "FQBN=$FQBN" >> "$GITHUB_ENV"
+
+      - name: Kompilieren
+        run: |
+          S=apps/companion
+          V=$(tr -d ' \r\n' < $S/VERSION)
+          IFS=. read -r MA MI PA <<< "$V"
+          BUILD=$((MA * 10000 + MI * 100 + PA))
+          echo "FWNAME=$V" >> "$GITHUB_ENV"; echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+          printf '#define FW_BUILD %s\n#define FW_NAME "%s"\n' "$BUILD" "$V" > $S/version.h
+          arduino-cli compile --fqbn "$FQBN" --output-dir build $S
+          SIZE=$(stat -c %s build/companion.ino.bin)
+          echo "App: $SIZE Byte (App-Platz: 2359296)"
+          [ "$SIZE" -le 2359296 ] || { echo "FEHLER: zu gross fuer einen App-Platz"; exit 1; }
+
+      - name: Release veroeffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/companion.ino.bin firmware.bin
+          printf '%s\n%s\n' "$BUILD" "$FWNAME" > version.txt
+          # festes Release, NICHT "latest" (das bleibt dem Launcher)
+          if ! gh release view companion-firmware >/dev/null 2>&1; then
+            gh release create companion-firmware --title "Companion-Taste (aktuell)" --notes "Wird bei jeder Version ersetzt." --latest=false
+          fi
+          gh release upload companion-firmware firmware.bin version.txt --clobber
+          gh release edit companion-firmware --title "Companion-Taste (aktuell: $FWNAME)" --latest=false

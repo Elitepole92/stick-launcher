@@ -56,6 +56,29 @@ ersetzt der Launcher (nach Nachfrage) die am längsten nicht benutzte.
   Notfall: beim Einschalten **B gedrückt halten**.
 - Nach 30 s ohne Bedienung schläft der Stick (A/B weckt).
 
+## Apps in diesem Repo
+
+### Companion-Taste (`apps/companion`)
+Löst per Tastendruck Buttons in **Bitfocus Companion** aus – kabellos übers WLAN.
+
+| Taste | Funktion |
+|---|---|
+| **A kurz** | Companion-Button 1 |
+| **B kurz** | Companion-Button 2 |
+| **A lang** | Companion-Button 3 |
+| **B lang** | Menü: Einrichten, Verbindung testen, Apps, Ausschalten |
+
+- Die Tasten wirken **auch bei ausgeschaltetem Display sofort**. Nach jedem Druck
+  blitzt die Kachel grün (Companion hat angenommen) oder rot (Fehler, Grund unten).
+- **Einrichten:** Menü → *Einrichten* → am Handy ins WLAN `Companion-Setup` → WLAN der
+  Veranstaltung, IP des Companion-Rechners und die drei Buttons eintragen
+  (Seite / Zeile / Spalte, wie in Companion am Button angezeigt, z. B. 1/0/3).
+- **Protokoll:** HTTP (Port 8000, bei Companion normalerweise an) oder UDP
+  (Port 51235, muss in Companion unter *Settings → Protocols* eingeschaltet werden).
+  HTTP meldet zurück, ob es geklappt hat – UDP nicht, ist aber minimal schneller.
+- Display aus nach 30 s, Tiefschlaf nach 30 min ohne Tastendruck (A/B weckt, danach
+  verbindet er sich in ein paar Sekunden neu).
+
 ## Eigene App einbinden
 
 1. Die App braucht ein GitHub-Release mit `firmware.bin` und `version.txt`
