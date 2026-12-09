@@ -3,4 +3,4 @@
 # version.txt: Zeile 1 = Build-Nummer (muss mit jeder Version steigen), Zeile 2 = Versionsname
 tvremote|TV-Remote|https://github.com/Elitepole92/tv-makro-remote/releases/latest/download/
 delfino|Delfino|https://github.com/Elitepole92/Games/releases/download/delfino-firmware/
-companion|Companion-Taste|https://github.com/Elitepole92/stick-launcher/releases/download/companion-firmware/
+companion|Companion-Taste|https://github.com/Elitepole92/Tools/releases/download/companion-firmware/
