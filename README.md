@@ -25,12 +25,17 @@ ersetzt der Launcher (nach Nachfrage) die am längsten nicht benutzte.
 1. Dieses Repo als ZIP laden (*Code → Download ZIP*) und entpacken.
 2. Arduino IDE, Boardpaket **M5Stack**, Bibliothek **M5Unified**.
 3. `launcher/launcher.ino` öffnen – **wichtig:** die Datei `partitions.csv` muss im selben Ordner liegen.
+   Wer lieber kopiert: Code in einen neuen Sketch, dann *⋯ → Neuer Tab* mit dem Namen `partitions.csv`
+   und dort den Inhalt von [`launcher/partitions.csv`](launcher/partitions.csv) einfügen.
 4. Board **M5StickS3**, Port wählen, **Hochladen**.
 
 **Variante B – im Browser (Chrome/Edge am Computer)**
 1. Aus dem neuesten [Release](../../releases/latest) `launcher-komplett.bin` laden.
 2. https://espressif.github.io/esptool-js/ öffnen, *Connect*, Stick wählen.
 3. Adresse **0x0**, Datei `launcher-komplett.bin`, *Program*.
+
+   **Achtung:** Das Komplettimage überschreibt den ganzen Speicher – auch Delfino-Spielstand
+   und gespeichertes WLAN. Wer das behalten will, nimmt Variante A.
 
 > Beim Umstieg ändert sich die Speicheraufteilung: aufgenommene TV-Makros müssen
 > einmal neu aufgenommen werden. Delfino-Spielstand und WLAN bleiben erhalten.
